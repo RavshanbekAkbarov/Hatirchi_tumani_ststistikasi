@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Xatirchi Tumani Aholi Punktlari</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link
+        rel="stylesheet"
+        href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+        crossorigin=""
+    />
+    <script
+        src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+        integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+        crossorigin=""
+    ></script>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        #map { height: 100vh; width: 100%; z-index: 10; }
+
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+        .list-item { transition: all 0.2s ease-in-out; }
+        .list-item:hover { transform: translateX(5px); }
+    </style>
+</head>
+<body class="bg-slate-100 overflow-hidden flex flex-col md:flex-row h-screen w-full">
+
+    <!-- Chap panel: Ro'yxat -->
+    <div class="w-full md:w-1/3 lg:w-1/4 bg-white shadow-2xl z-20 flex flex-col h-[40vh] md:h-screen">
+        <div class="p-6 bg-gradient-to-r from-blue-700 to-blue-600 text-white shadow-md">
+            <h1 class="text-2xl font-bold mb-1">Xatirchi Tumani</h1>
+            <p class="text-blue-100 text-sm">Aholi punktlari interaktiv xaritasi</p>
+            <div class="mt-4 flex gap-2 text-xs font-medium">
+                <span class="flex items-center gap-1">
+                    <span class="w-3 h-3 rounded-full bg-red-500 inline-block"></span> Shahar
+                </span>
+                <span class="flex items-center gap-1">
+                    <span class="w-3 h-3 rounded-full bg-blue-500 inline-block"></span> Shaharcha
+                </span>
+                <span class="flex items-center gap-1">
+                    <span class="w-3 h-3 rounded-full bg-emerald-500 inline-block"></span> Qishloq
+                </span>
+            </div>
+        </div>
+
+        <div class="flex-1 overflow-y-auto p-2" id="settlements-list">
+            <!-- Ro'yxat JavaScript orqali shu yerga qo'shiladi -->
+        </div>
+    </div>
+
+    <!-- O'ng panel: Xarita -->
+    <div class="w-full md:w-2/3 lg:w-3/4 h-[60vh] md:h-screen relative">
+        <div id="map"></div>
+    </div>
+
+    <script>
+        // Aholi punktlari ma'lumotlari
+        const settlements = [
+            { id: 1,  name: "Yangirabod",      type: "Shahar",    population: "28 000", lat: 40.0254,   lng: 65.9610,   exact: true },
+            { id: 2,  name: "Langar",           type: "Shaharcha", population: "7 500",  lat: 40.3947,   lng: 65.9833,   exact: true },
+            { id: 3,  name: "Jaloyir",          type: "Shaharcha", population: "4 200",  lat: 40.0586,   lng: 65.8758,   exact: true },
+            { id: 4,  name: "Qo\u02BBshchinor", type: "Shaharcha", population: "3 800",  lat: 40.070285, lng: 66.030638, exact: true },
+            { id: 5,  name: "Polvontepa",       type: "Shaharcha", population: "5 100",  lat: 40.1204,   lng: 65.7324,   exact: true },
+            { id: 6,  name: "Qo\u02BBrg\u02BBon",type: "Shaharcha",population: "3 900",  lat: 40.1022,   lng: 65.8125,   exact: true },
+            { id: 7,  name: "Tasmachi",         type: "Shaharcha", population: "2 800",  lat: 40.053940, lng: 66.085983, exact: true },
+            { id: 8,  name: "Bog\u02BBishamol", type: "Shaharcha", population: "4 500",  lat: 40.120516, lng: 65.728948, exact: true },
+            { id: 9,  name: "G\u02BBalabek",    type: "Shaharcha", population: "3 200",  lat: 40.080256, lng: 65.895684, exact: true },
+            { id: 10, name: "Paxtakor",         type: "Shaharcha", population: "4 000",  lat: 40.094139, lng: 65.813210, exact: true },
+            { id: 11, name: "Turkman",          type: "Shaharcha", population: "2 900",  lat: 40.072990, lng: 66.002422, exact: true },
+            { id: 12, name: "Yangi qurilish",   type: "Shaharcha", population: "3 100",  lat: 40.140306, lng: 65.668536, exact: true },
+            { id: 13, name: "Olchinobod",       type: "Qishloq",   population: "2 500",  lat: 40.051565, lng: 65.810479, exact: true },
+            { id: 14, name: "O\u02BBzbekiston", type: "Qishloq",   population: "3 400",  lat: 40.191456, lng: 65.943645, exact: true },
+            { id: 15, name: "Bog\u02BBchakalon",type: "Qishloq",   population: "2 700",  lat: 40.101148, lng: 65.715302, exact: true },
+            { id: 16, name: "Xonaqa",           type: "Qishloq",   population: "1 800",  lat: 40.334192, lng: 65.903248, exact: true },
+            { id: 17, name: "Qoracha",          type: "Qishloq",   population: "2 300",  lat: 40.084983, lng: 65.967675, exact: true }
+        ];
+
+        // Xaritani initsializatsiya qilish
+        const map = L.map('map', {
+            preferCanvas: true
+        }).setView([40.0254, 65.9610], 11);
+
+        // OpenStreetMap qatlamini qo'shish
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            maxZoom: 18,
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+        }).addTo(map);
+
+        const listContainer = document.getElementById('settlements-list');
+        const markers = {};
+
+        // Rangni turiga qarab belgilash
+        function getColor(type) {
+            if (type === 'Shahar')    return '#ef4444'; // Qizil
+            if (type === 'Shaharcha') return '#3b82f6'; // Ko'k
+            if (type === 'Qishloq')   return '#10b981'; // Yashil
+            return '#64748b';
+        }
+
+        // Marker hajmini belgilash
+        function getRadius(type) {
+            if (type === 'Shahar')    return 12;
+            if (type === 'Shaharcha') return 8;
+            return 6;
+        }
+
+        // Ma'lumotlarni aylanib chiqib, xaritaga va ro'yxatga qo'shish
+        settlements.forEach(function(site) {
+            var color = getColor(site.type);
+
+            // Marker yaratish
+            var marker = L.circleMarker([site.lat, site.lng], {
+                radius:      getRadius(site.type),
+                fillColor:   color,
+                color:       '#ffffff',
+                weight:      2,
+                opacity:     1,
+                fillOpacity: 0.8
+            }).addTo(map);
+
+            // Koordinata belgisi
+            var coordLabel = site.exact
+                ? '<span style="color:#16a34a;font-size:11px;font-weight:600;">&#10003; Aniq koordinata</span>'
+                : '<span style="color:#d97706;font-size:11px;font-weight:600;">&#9888; Taxminiy joylashuv</span>';
+
+            // Popup tarkibi
+            marker.bindPopup(
+                '<div style="padding:4px;min-width:160px;">' +
+                    '<h3 style="font-weight:700;font-size:16px;margin-bottom:4px;">' + site.name + '</h3>' +
+                    '<p style="font-size:13px;color:#475569;margin-bottom:2px;"><b>Turi:</b> ' + site.type + '</p>' +
+                    '<p style="font-size:13px;color:#1e293b;margin-bottom:6px;"><b>Aholi soni:</b> ' + site.population + ' kishi</p>' +
+                    '<p style="font-size:11px;color:#94a3b8;margin-bottom:4px;">' + site.lat + ', ' + site.lng + '</p>' +
+                    coordLabel +
+                '</div>'
+            );
+
+            markers[site.id] = marker;
+
+            // Chap paneldagi ro'yxat elementini yaratish
+            var listItem = document.createElement('div');
+            listItem.className = 'list-item p-3 mb-2 bg-white border border-slate-100 rounded-lg shadow-sm cursor-pointer hover:border-blue-300 hover:shadow-md flex items-center justify-between';
+
+            var badgeClass = site.type === 'Shahar'
+                ? 'bg-red-100 text-red-700'
+                : site.type === 'Shaharcha'
+                    ? 'bg-blue-100 text-blue-700'
+                    : 'bg-emerald-100 text-emerald-700';
+
+            listItem.innerHTML =
+                '<div class="flex flex-col">' +
+                    '<span class="font-bold text-slate-800">' + site.id + '. ' + site.name + '</span>' +
+                    '<span class="text-xs text-slate-500 mt-1"><i class="font-medium">Aholi:</i> ' + site.population + '</span>' +
+                '</div>' +
+                '<span class="text-xs px-2 py-1 rounded-full font-medium ' + badgeClass + '">' + site.type + '</span>';
+
+            // Ro'yxat bosilganda xarita o'sha nuqtaga o'tadi
+            listItem.addEventListener('click', function() {
+                map.flyTo([site.lat, site.lng], 14, {
+                    animate: true,
+                    duration: 1.5
+                });
+                marker.openPopup();
+
+                document.querySelectorAll('.list-item').forEach(function(el) {
+                    el.classList.remove('ring-2', 'ring-blue-400', 'bg-blue-50');
+                });
+                listItem.classList.add('ring-2', 'ring-blue-400', 'bg-blue-50');
+            });
+
+            listContainer.appendChild(listItem);
+        });
+    </script>
+</body>
+</html>
